@@ -24,6 +24,7 @@ public class MainActivity extends Activity implements StepNavigationListener {
 	private final String TAG = "MainActivity";
 	private GoogleMap mMap;
 	private Marker mMarker;
+	private StepNavigationService mService;
 
 	@Override
 	protected void onCreate(Bundle savedInstanceState) {
@@ -34,15 +35,22 @@ public class MainActivity extends Activity implements StepNavigationListener {
 		mMap.moveCamera(CameraUpdateFactory.newLatLngZoom(new LatLng(40.468184, -74.445385), 19));
 		mMarker = mMap.addMarker(new MarkerOptions().position(new LatLng(40.468184, -74.445385)));
 		mMap.setMyLocationEnabled(true);
+		
+		Intent intent = new Intent(this, StepNavigationService.class);
+		startService(intent);
+		bindService(intent, mConnection, Context.BIND_AUTO_CREATE);
 	}
 	
 	ServiceConnection mConnection = new ServiceConnection() {
 		@Override
 		public void onServiceConnected(ComponentName name, IBinder service) {
-			((StepNavigationBinder) service).getService().register(MainActivity.this);
+			mService = ((StepNavigationBinder) service).getService();
+			mService.register(MainActivity.this);
 		}
 		@Override
-		public void onServiceDisconnected(ComponentName name) {}
+		public void onServiceDisconnected(ComponentName name) {
+			mService.unregister(MainActivity.this);
+		}
 	};
 	
 	@Override
@@ -51,18 +59,13 @@ public class MainActivity extends Activity implements StepNavigationListener {
 	}
 	
 	@Override
-	protected void onStart() {
-		super.onStart();
-		Log.d(TAG, "Connecting to service");
-		Intent intent = new Intent(this, StepNavigationService.class);
-		bindService(intent, mConnection, Context.BIND_AUTO_CREATE);
-	};
-	
-	@Override
-	protected void onStop() {
-		super.onDestroy();
-		Log.d(TAG, "Disconnecting from service");
+	protected void onDestroy() {
 		unbindService(mConnection);
+		if (isFinishing()) {
+			Intent intent = new Intent(this, StepNavigationService.class);
+			stopService(intent);
+		}
+		super.onDestroy();
 	}
 	
 	@Override
